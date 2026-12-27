@@ -1,5 +1,7 @@
 # PDF extraction demo
 
+**Live demo: [mw4-salud.github.io/pdf-extraction-demo](https://mw4-salud.github.io/pdf-extraction-demo/)**
+
 A Python pipeline that reads a folder of PDF invoices, pulls out the key fields,
 checks them, and writes clean rows to a CSV. Files that fail go into a separate
 report with the reason.

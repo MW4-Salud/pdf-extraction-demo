@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PDF extraction demo</title>
+  <style>
+    body { font-family: Arial, Helvetica, sans-serif; color: #1a1a1a; background: #fff; line-height: 1.5; margin: 0; }
+    main { max-width: 960px; margin: 0 auto; padding: 32px 20px 64px; }
+    h1 { margin: 0 0 8px; }
+    h2 { margin: 40px 0 8px; font-size: 1.3em; }
+    a { color: #0b5cad; }
+    .note { color: #555; }
+    button { font: inherit; padding: 8px 14px; border: 1px solid #0b5cad; border-radius: 4px; background: #fff; color: #0b5cad; cursor: pointer; }
+    button.main { background: #0b5cad; color: #fff; }
+    button:disabled { opacity: 0.5; cursor: default; }
+    textarea, select { font: 14px Consolas, Menlo, monospace; width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid #999; border-radius: 4px; }
+    select { margin: 8px 0; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+    .counts { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+    .counts div { border: 1px solid #bbb; border-radius: 4px; padding: 8px 16px; min-width: 90px; }
+    .counts b { display: block; font-size: 1.6em; }
+    .table { overflow-x: auto; margin: 8px 0 20px; }
+    table { border-collapse: collapse; width: 100%; font-size: 14px; }
+    th, td { border: 1px solid #ccc; padding: 6px 10px; text-align: left; white-space: nowrap; }
+    th { background: #f3f3f3; }
+    .error { color: #b00020; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>PDF extraction demo</h1>
+  <p>This pipeline reads PDF invoices, checks each field and turns them into clean rows. Files it cannot trust go into a separate report with the reason.</p>
+  <p class="note">Independent portfolio project by Matthew Salud. All sample invoices are fictional.
+    <a href="https://github.com/MW4-Salud/pdf-extraction-demo">View the code</a></p>
+  <p id="status" role="status">Loading Python. The first visit can take several seconds.</p>
+
+  <h2>1. Input PDFs</h2>
+  <ul>
+    <li><a href="samples/invoice_001.pdf" target="_blank">invoice_001.pdf</a></li>
+    <li><a href="samples/invoice_002.pdf" target="_blank">invoice_002.pdf</a></li>
+    <li><a href="samples/invoice_incomplete.pdf" target="_blank">invoice_incomplete.pdf</a> (missing its total on purpose)</li>
+  </ul>
+  <div class="row"><button class="main" id="samples" disabled>Run the samples</button></div>
+  <p><label for="files">Or choose your own PDFs. They are read in your browser and are not uploaded.</label></p>
+  <input type="file" id="files" accept=".pdf" multiple disabled>
+  <p class="note">The parser supports one layout, with these labels on separate lines: Invoice ID, Vendor, Date, Currency and Total. Any other PDF should be rejected with a reason.</p>
+  <p id="error" class="error" role="alert"></p>
+  <div id="counts" class="counts"></div>
+
+  <h2>2. Accepted rows</h2>
+  <div id="accepted" class="table"></div>
+  <button id="save-accepted" disabled>Download invoices.csv</button>
+
+  <h2>3. Rejected files</h2>
+  <div id="rejected" class="table"></div>
+  <button id="save-rejected" disabled>Download rejected.csv</button>
+
+  <p class="note">This page runs the same <code>extract.py</code> as the repository, using Python in your browser through Pyodide.</p>
+</main>
+
+<script type="module">
+    const PYODIDE = "https://cdn.jsdelivr.net/npm/pyodide@314.0.3/";
+    const byId = (id) => document.getElementById(id);
+
+    // Build a table from column names and rows. textContent keeps the data as plain text.
+    function showTable(target, columns, rows) {
+      const box = byId(target);
+      box.textContent = "";
+      if (rows.length === 0) {
+        box.textContent = "No rows.";
+        return;
+      }
+      const table = document.createElement("table");
+      const header = table.createTHead().insertRow();
+      for (const name of columns) {
+        const cell = document.createElement("th");
+        cell.textContent = name;
+        header.append(cell);
+      }
+      const body = table.createTBody();
+      for (const row of rows) {
+        const line = body.insertRow();
+        for (const value of row) line.insertCell().textContent = value ?? "";
+      }
+      box.append(table);
+    }
+
+    function showCounts(counts) {
+      byId("counts").textContent = "";
+      for (const [name, number] of Object.entries(counts)) {
+        const box = document.createElement("div");
+        const value = document.createElement("b");
+        value.textContent = number;
+        box.append(value, name);
+        byId("counts").append(box);
+      }
+    }
+
+    // Python errors are long. The last line has the useful message.
+    function shortError(error) {
+      return String(error.message || error).trim().split("\n").pop();
+    }
+
+    async function getFile(path) {
+      const response = await fetch(path);
+      if (!response.ok) throw new Error("Could not load " + path);
+      return new Uint8Array(await response.arrayBuffer());
+    }
+
+    const PYPDF = "https://files.pythonhosted.org/packages/3f/4b/77e8ad4ac42c9d93600f40541a50e9feb3a61d2bbee2d76f659346072051/pypdf-6.21.4-py3-none-any.whl";
+    const SAMPLES = ["invoice_001.pdf", "invoice_002.pdf", "invoice_incomplete.pdf"];
+    let python;
+
+    // Python helpers for this page. The extraction itself comes from extract.py.
+    const SETUP = `
+import json, shutil, sys
+from pathlib import Path
+sys.path.insert(0, "/demo")
+import extract
+
+INPUT = Path("/demo/input")
+
+def clear_input():
+    shutil.rmtree(INPUT, ignore_errors=True)
+    INPUT.mkdir()
+
+def run_extract():
+    accepted, rejected = extract.run(INPUT)
+    extract.write_csv("/demo/invoices.csv", extract.RECORD_FIELDS, accepted)
+    extract.write_csv("/demo/rejected.csv", ("source", "reason"), rejected)
+    return json.dumps({"accepted": accepted, "rejected": rejected})
+`;
+
+    // files is a list of [name, bytes] pairs.
+    function runFiles(files) {
+      byId("error").textContent = "";
+      try {
+        python.globals.get("clear_input")();
+        for (const [name, bytes] of files) python.FS.writeFile("/demo/input/" + name, bytes);
+        const { accepted, rejected } = JSON.parse(python.globals.get("run_extract")());
+        showCounts({ processed: files.length, accepted: accepted.length, rejected: rejected.length });
+        showTable("accepted", ["invoice_id", "vendor", "date", "currency", "total", "source"], accepted.map(Object.values));
+        showTable("rejected", ["source", "reason"], rejected.map(Object.values));
+        byId("save-accepted").disabled = byId("save-rejected").disabled = false;
+      } catch (error) {
+        byId("error").textContent = shortError(error);
+      }
+    }
+
+    async function runSamples() {
+      try {
+        const files = [];
+        for (const name of SAMPLES) files.push([name, await getFile("samples/" + name)]);
+        runFiles(files);
+      } catch (error) {
+        byId("error").textContent = shortError(error);
+      }
+    }
+
+    async function runChosen() {
+      const files = [];
+      for (const file of byId("files").files) {
+        files.push([file.name, new Uint8Array(await file.arrayBuffer())]);
+      }
+      byId("files").value = "";
+      if (files.length > 0) runFiles(files);
+    }
+
+    function download(name) {
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([python.FS.readFile("/demo/" + name)], { type: "text/csv" }));
+      link.download = name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    }
+
+    try {
+      const { loadPyodide } = await import(PYODIDE + "pyodide.mjs");
+      python = await loadPyodide({ indexURL: PYODIDE });
+      await python.loadPackage(PYPDF);
+      python.FS.mkdirTree("/demo");
+      python.FS.writeFile("/demo/extract.py", await getFile("extract.py"));
+      python.runPython(SETUP);
+
+      byId("samples").onclick = runSamples;
+      byId("files").onchange = runChosen;
+      byId("save-accepted").onclick = () => download("invoices.csv");
+      byId("save-rejected").onclick = () => download("rejected.csv");
+      byId("samples").disabled = byId("files").disabled = false;
+      byId("status").textContent = "Ready. The results below are from the sample PDFs.";
+      await runSamples();
+    } catch (error) {
+      byId("status").textContent = "The demo could not load: " + shortError(error) + ". Refresh the page to try again.";
+    }
+</script>
+</body>
+</html>
