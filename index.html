@@ -3,38 +3,33 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PDF extraction demo</title>
-  <style>
-    body { font-family: Arial, Helvetica, sans-serif; color: #1a1a1a; background: #fff; line-height: 1.5; margin: 0; }
-    main { max-width: 960px; margin: 0 auto; padding: 32px 20px 64px; }
-    h1 { margin: 0 0 8px; }
-    h2 { margin: 40px 0 8px; font-size: 1.3em; }
-    a { color: #0b5cad; }
-    .note { color: #555; }
-    button { font: inherit; padding: 8px 14px; border: 1px solid #0b5cad; border-radius: 4px; background: #fff; color: #0b5cad; cursor: pointer; }
-    button.main { background: #0b5cad; color: #fff; }
-    button:disabled { opacity: 0.5; cursor: default; }
-    textarea, select { font: 14px Consolas, Menlo, monospace; width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid #999; border-radius: 4px; }
-    select { margin: 8px 0; }
-    .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
-    .counts { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
-    .counts div { border: 1px solid #bbb; border-radius: 4px; padding: 8px 16px; min-width: 90px; }
-    .counts b { display: block; font-size: 1.6em; }
-    .table { overflow-x: auto; margin: 8px 0 20px; }
-    table { border-collapse: collapse; width: 100%; font-size: 14px; }
-    th, td { border: 1px solid #ccc; padding: 6px 10px; text-align: left; white-space: nowrap; }
-    th { background: #f3f3f3; }
-    .error { color: #b00020; white-space: pre-wrap; }
-  </style>
+  <title>PDF extraction demo | Matthew Salud</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Patrick+Hand&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
 </head>
-<body>
-<main>
-  <h1>PDF extraction demo</h1>
-  <p>This pipeline reads PDF invoices, checks each field and turns them into clean rows. Files it cannot trust go into a separate report with the reason.</p>
-  <p class="note">Independent portfolio project by Matthew Salud. All sample invoices are fictional.
-    <a href="https://github.com/MW4-Salud/pdf-extraction-demo">View the code</a></p>
-  <p id="status" role="status">Loading Python. The first visit can take several seconds.</p>
+<body style="--c: var(--green)">
+<canvas id="trail" aria-hidden="true"></canvas>
+<header class="wrap">
+  <div class="top">
+    <a href="https://mw4-salud.github.io/portfolio/"><b>matthew salud</b></a>
+    <nav>
+      <a href="https://mw4-salud.github.io/portfolio/">Portfolio</a>
+      <a href="https://github.com/MW4-Salud/pdf-extraction-demo">Code</a>
+      <a href="https://mw4-salud.github.io/venture-database-demo/">Venture demo</a>
+    </nav>
+  </div>
+  <div class="hero">
+    <h1>PDF extraction demo</h1>
+    <svg class="underline" viewBox="0 0 420 18" preserveAspectRatio="none" aria-hidden="true"><path d="M4 12 C90 4 200 6 300 9 S400 12 416 6" stroke="var(--c)" stroke-width="5" fill="none" stroke-linecap="round"/></svg>
+    <p class="tag">Independent portfolio project. All sample invoices are fictional.</p>
+    <p class="lead">This pipeline reads PDF invoices, checks each field and turns them into clean rows. Files it cannot trust go into a separate report with the reason.</p>
+    <p id="status" role="status">Loading Python. The first visit can take several seconds.</p>
+  </div>
+</header>
 
+<main>
+<section class="step"><div class="wrap">
   <h2>1. Input PDFs</h2>
   <ul>
     <li><a href="samples/invoice_001.pdf" target="_blank">invoice_001.pdf</a></li>
@@ -44,21 +39,36 @@
   <div class="row"><button class="main" id="samples" disabled>Run the samples</button></div>
   <p><label for="files">Or choose your own PDFs. They are read in your browser and are not uploaded.</label></p>
   <input type="file" id="files" accept=".pdf" multiple disabled>
-  <p class="note">The parser supports one layout, with these labels on separate lines: Invoice ID, Vendor, Date, Currency and Total. Any other PDF should be rejected with a reason.</p>
+  <p class="small">The parser supports one layout, with these labels on separate lines: Invoice ID, Vendor, Date, Currency and Total. Any other PDF should be rejected with a reason.</p>
   <p id="error" class="error" role="alert"></p>
   <div id="counts" class="counts"></div>
+</div></section>
 
+<section class="step"><div class="wrap">
   <h2>2. Accepted rows</h2>
   <div id="accepted" class="table"></div>
   <button id="save-accepted" disabled>Download invoices.csv</button>
+</div></section>
 
+<section class="step"><div class="wrap">
   <h2>3. Rejected files</h2>
   <div id="rejected" class="table"></div>
   <button id="save-rejected" disabled>Download rejected.csv</button>
-
-  <p class="note">This page runs the same <code>extract.py</code> as the repository, using Python in your browser through Pyodide.</p>
+  <p class="small">This page runs the same <code>extract.py</code> as the repository, using Python in your browser through Pyodide.</p>
+</div></section>
 </main>
 
+<footer>
+  <div class="wrap">
+    <h2>See how it works.</h2>
+    <div class="row">
+      <a class="btn" href="https://github.com/MW4-Salud/pdf-extraction-demo">View the code</a>
+      <a class="btn" href="https://mw4-salud.github.io/portfolio/">Back to portfolio</a>
+    </div>
+  </div>
+</footer>
+
+<script src="trail.js"></script>
 <script type="module">
     const PYODIDE = "https://cdn.jsdelivr.net/npm/pyodide@314.0.3/";
     const byId = (id) => document.getElementById(id);
