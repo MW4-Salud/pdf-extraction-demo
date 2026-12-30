@@ -4,205 +4,60 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PDF extraction demo | Matthew Salud</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Patrick+Hand&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
-<body style="--c: var(--green)">
-<canvas id="trail" aria-hidden="true"></canvas>
-<header class="wrap">
-  <div class="top">
-    <a href="https://mw4-salud.github.io/portfolio/"><b>matthew salud</b></a>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand"><b>PDF Extraction</b><span>Portfolio demo</span></div>
     <nav>
-      <a href="https://mw4-salud.github.io/portfolio/">Portfolio</a>
-      <a href="https://github.com/MW4-Salud/pdf-extraction-demo">Code</a>
-      <a href="https://mw4-salud.github.io/venture-database-demo/">Venture demo</a>
+      <button class="on" data-view="overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M4 15v5h16v-5"/></svg>Extract</button>
+      <button data-view="invoices"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7"/></svg>Invoices</button>
+      <button data-view="rejects"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.5 20h19zM12 10v4M12 17v.5"/></svg>Rejected files<span class="badge" id="rejected-badge">0</span></button>
     </nav>
-  </div>
-  <div class="hero">
-    <h1>PDF extraction demo</h1>
-    <svg class="underline" viewBox="0 0 420 18" preserveAspectRatio="none" aria-hidden="true"><path d="M4 12 C90 4 200 6 300 9 S400 12 416 6" stroke="var(--c)" stroke-width="5" fill="none" stroke-linecap="round"/></svg>
-    <p class="tag">Independent portfolio project. All sample invoices are fictional.</p>
-    <p class="lead">This pipeline reads PDF invoices, checks each field and turns them into clean rows. Files it cannot trust go into a separate report with the reason.</p>
-    <p id="status" role="status">Loading Python. The first visit can take several seconds.</p>
-  </div>
-</header>
-
-<main>
-<section class="step"><div class="wrap">
-  <h2>1. Input PDFs</h2>
-  <ul>
-    <li><a href="samples/invoice_001.pdf" target="_blank">invoice_001.pdf</a></li>
-    <li><a href="samples/invoice_002.pdf" target="_blank">invoice_002.pdf</a></li>
-    <li><a href="samples/invoice_incomplete.pdf" target="_blank">invoice_incomplete.pdf</a> (missing its total on purpose)</li>
-  </ul>
-  <div class="row"><button class="main" id="samples" disabled>Run the samples</button></div>
-  <p><label for="files">Or choose your own PDFs. They are read in your browser and are not uploaded.</label></p>
-  <input type="file" id="files" accept=".pdf" multiple disabled>
-  <p class="small">The parser supports one layout, with these labels on separate lines: Invoice ID, Vendor, Date, Currency and Total. Any other PDF should be rejected with a reason.</p>
-  <p id="error" class="error" role="alert"></p>
-  <div id="counts" class="counts"></div>
-</div></section>
-
-<section class="step"><div class="wrap">
-  <h2>2. Accepted rows</h2>
-  <div id="accepted" class="table"></div>
-  <button id="save-accepted" disabled>Download invoices.csv</button>
-</div></section>
-
-<section class="step"><div class="wrap">
-  <h2>3. Rejected files</h2>
-  <div id="rejected" class="table"></div>
-  <button id="save-rejected" disabled>Download rejected.csv</button>
-  <p class="small">This page runs the same <code>extract.py</code> as the repository, using Python in your browser through Pyodide.</p>
-</div></section>
-</main>
-
-<footer>
-  <div class="wrap">
-    <h2>See how it works.</h2>
-    <div class="row">
-      <a class="btn" href="https://github.com/MW4-Salud/pdf-extraction-demo">View the code</a>
-      <a class="btn" href="https://mw4-salud.github.io/portfolio/">Back to portfolio</a>
+    <div class="links">
+      <a href="https://mw4-salud.github.io/portfolio/">Back to portfolio</a>
+      <a href="https://github.com/MW4-Salud/pdf-extraction-demo">View the code</a>
+      <a href="https://mw4-salud.github.io/venture-database-demo/">Venture demo</a>
     </div>
-  </div>
-</footer>
+  </aside>
 
-<script src="trail.js"></script>
-<script type="module">
-    const PYODIDE = "https://cdn.jsdelivr.net/npm/pyodide@314.0.3/";
-    const byId = (id) => document.getElementById(id);
+  <main>
+    <p class="notice" id="status" role="status">Loading Python. The first visit can take several seconds.</p>
 
-    // Build a table from column names and rows. textContent keeps the data as plain text.
-    function showTable(target, columns, rows) {
-      const box = byId(target);
-      box.textContent = "";
-      if (rows.length === 0) {
-        box.textContent = "No rows.";
-        return;
-      }
-      const table = document.createElement("table");
-      const header = table.createTHead().insertRow();
-      for (const name of columns) {
-        const cell = document.createElement("th");
-        cell.textContent = name;
-        header.append(cell);
-      }
-      const body = table.createTBody();
-      for (const row of rows) {
-        const line = body.insertRow();
-        for (const value of row) line.insertCell().textContent = value ?? "";
-      }
-      box.append(table);
-    }
+    <section class="view" id="overview">
+      <header class="head"><h1>Extract</h1><p class="mute">Turn PDF invoices into clean rows</p></header>
+      <div class="kpis" id="numbers"></div>
+      <div class="body">
+        <div class="panel">
+          <h2>Choose PDFs</h2>
+          <p class="mute">Files are read in your browser and are not uploaded.</p>
+          <div class="row"><button class="btn main" id="samples" disabled>Run the samples</button><input type="file" id="files" accept=".pdf" multiple disabled aria-label="Choose your own PDFs"></div>
+          <p>Sample files: <a href="samples/invoice_001.pdf" target="_blank">invoice_001.pdf</a>, <a href="samples/invoice_002.pdf" target="_blank">invoice_002.pdf</a>, <a href="samples/invoice_incomplete.pdf" target="_blank">invoice_incomplete.pdf</a> (missing its total on purpose)</p>
+          <p id="error" class="error" role="alert"></p>
+          <p class="mute">The parser supports one layout, with these labels on separate lines: Invoice ID, Vendor, Date, Currency and Total. Any other PDF should be rejected with a reason.</p>
+        </div>
+        <h2 class="row">Files in this batch</h2>
+        <div class="table" id="file-table"></div>
+        <p class="mute row">This page runs the repository's extract.py in your browser through Pyodide.</p>
+      </div>
+    </section>
 
-    function showCounts(counts) {
-      byId("counts").textContent = "";
-      for (const [name, number] of Object.entries(counts)) {
-        const box = document.createElement("div");
-        const value = document.createElement("b");
-        value.textContent = number;
-        box.append(value, name);
-        byId("counts").append(box);
-      }
-    }
+    <section class="view" id="invoices" hidden>
+      <header class="head"><h1>Invoices</h1><p class="mute" id="invoice-count"></p><button class="btn" id="save-accepted" disabled>Download invoices.csv</button></header>
+      <div class="filters"><input id="search" type="search" placeholder="Search vendor or invoice ID" aria-label="Search invoices"></div>
+      <div class="split" id="split">
+        <div class="table" id="invoice-table"></div>
+        <aside class="detail" id="detail" aria-label="Invoice details" hidden></aside>
+      </div>
+    </section>
 
-    // Python errors are long. The last line has the useful message.
-    function shortError(error) {
-      return String(error.message || error).trim().split("\n").pop();
-    }
-
-    async function getFile(path) {
-      const response = await fetch(path);
-      if (!response.ok) throw new Error("Could not load " + path);
-      return new Uint8Array(await response.arrayBuffer());
-    }
-
-    const PYPDF = "https://files.pythonhosted.org/packages/3f/4b/77e8ad4ac42c9d93600f40541a50e9feb3a61d2bbee2d76f659346072051/pypdf-6.21.4-py3-none-any.whl";
-    const SAMPLES = ["invoice_001.pdf", "invoice_002.pdf", "invoice_incomplete.pdf"];
-    let python;
-
-    // Python helpers for this page. The extraction itself comes from extract.py.
-    const SETUP = `
-import json, shutil, sys
-from pathlib import Path
-sys.path.insert(0, "/demo")
-import extract
-
-INPUT = Path("/demo/input")
-
-def clear_input():
-    shutil.rmtree(INPUT, ignore_errors=True)
-    INPUT.mkdir()
-
-def run_extract():
-    accepted, rejected = extract.run(INPUT)
-    extract.write_csv("/demo/invoices.csv", extract.RECORD_FIELDS, accepted)
-    extract.write_csv("/demo/rejected.csv", ("source", "reason"), rejected)
-    return json.dumps({"accepted": accepted, "rejected": rejected})
-`;
-
-    // files is a list of [name, bytes] pairs.
-    function runFiles(files) {
-      byId("error").textContent = "";
-      try {
-        python.globals.get("clear_input")();
-        for (const [name, bytes] of files) python.FS.writeFile("/demo/input/" + name, bytes);
-        const { accepted, rejected } = JSON.parse(python.globals.get("run_extract")());
-        showCounts({ processed: files.length, accepted: accepted.length, rejected: rejected.length });
-        showTable("accepted", ["invoice_id", "vendor", "date", "currency", "total", "source"], accepted.map(Object.values));
-        showTable("rejected", ["source", "reason"], rejected.map(Object.values));
-        byId("save-accepted").disabled = byId("save-rejected").disabled = false;
-      } catch (error) {
-        byId("error").textContent = shortError(error);
-      }
-    }
-
-    async function runSamples() {
-      try {
-        const files = [];
-        for (const name of SAMPLES) files.push([name, await getFile("samples/" + name)]);
-        runFiles(files);
-      } catch (error) {
-        byId("error").textContent = shortError(error);
-      }
-    }
-
-    async function runChosen() {
-      const files = [];
-      for (const file of byId("files").files) {
-        files.push([file.name, new Uint8Array(await file.arrayBuffer())]);
-      }
-      byId("files").value = "";
-      if (files.length > 0) runFiles(files);
-    }
-
-    function download(name) {
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(new Blob([python.FS.readFile("/demo/" + name)], { type: "text/csv" }));
-      link.download = name;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-    }
-
-    try {
-      const { loadPyodide } = await import(PYODIDE + "pyodide.mjs");
-      python = await loadPyodide({ indexURL: PYODIDE });
-      await python.loadPackage(PYPDF);
-      python.FS.mkdirTree("/demo");
-      python.FS.writeFile("/demo/extract.py", await getFile("extract.py"));
-      python.runPython(SETUP);
-
-      byId("samples").onclick = runSamples;
-      byId("files").onchange = runChosen;
-      byId("save-accepted").onclick = () => download("invoices.csv");
-      byId("save-rejected").onclick = () => download("rejected.csv");
-      byId("samples").disabled = byId("files").disabled = false;
-      byId("status").textContent = "Ready. The results below are from the sample PDFs.";
-      await runSamples();
-    } catch (error) {
-      byId("status").textContent = "The demo could not load: " + shortError(error) + ". Refresh the page to try again.";
-    }
-</script>
+    <section class="view" id="rejects" hidden>
+      <header class="head"><h1>Rejected files</h1><p class="mute">Every file that failed, with the reason</p><button class="btn" id="save-rejected" disabled>Download rejected.csv</button></header>
+      <div class="table" id="rejected-table"></div>
+    </section>
+  </main>
+</div>
+<script type="module" src="app.js"></script>
 </body>
 </html>
